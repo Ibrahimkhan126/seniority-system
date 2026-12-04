@@ -128,7 +128,6 @@ def find_duplicates(df):
 st.set_page_config(page_title="Seniority System", page_icon="📋", layout="wide")
 st.title("📋 Seniority List Management System")
 
-# HIDE TOP MENU FOR PUBLIC USERS
 if st.session_state.role == "public":
     st.markdown("""
         <style>
@@ -151,17 +150,12 @@ CADRES = {
     "CT (IT) (BPS-12)": "CT-IT"
 }
 
-# ==========================================
-# IN-PAGE NAVIGATION FOR PUBLIC (MOBILE FRIENDLY)
-# ==========================================
 if st.session_state.role == "public":
     st.write("---")
-    # This dropdown replaces the sidebar for mobile users
     selected_cadre_label = st.selectbox("Select your Cadre:", list(CADRES.keys()), key="mobile_cadre_selector")
     menu = st.radio("Go to:", ["📊 View List", "➕ Submit Details", "🔍 Check Status"], horizontal=True, key="mobile_menu_selector")
     st.write("---")
 else:
-    # Sidebar for Admin
     st.sidebar.header("Admin Controls")
     selected_cadre_label = st.sidebar.radio("Select Cadre:", list(CADRES.keys()), key="admin_cadre_selector")
     menu = st.sidebar.radio("Menu:", ["📊 View List", "➕ Add Employee", "📥 Bulk Import", "✏️ Edit Employee", "🗑️ Delete Employee", "🔍 Duplicate Check", "🛡️ Pending Approvals"])
@@ -183,7 +177,6 @@ MIN_DATE = date(1947, 1, 1)
 # 5. MENU LOGIC
 # ==========================================
 
-# --- SHARED VIEW LIST (Admin & Public) ---
 if menu == "📊 View List":
     st.subheader(f"{selected_cadre_label} Seniority List")
     
@@ -267,14 +260,18 @@ if menu == "📊 View List":
             
             st.markdown(html, unsafe_allow_html=True)
 
-# --- ADMIN-ONLY MENUS ---
 elif st.session_state.role == "admin":
     
     if menu == "➕ Add Employee":
         st.subheader(f"Admin: Add New Employee to {selected_cadre_label}")
         live_cnic = st.text_input("CNIC *", key="admin_cnic")
+        
+        # Check if CNIC exists
         cnic_in_use = cnic_exists(live_cnic)
-        if live_cnic and cnic_in_use: st.error("⚠️ CNIC already exists!")
+        if live_cnic and cnic_in_use: 
+            st.error("⚠️ CNIC already exists! Cannot add duplicate.")
+        
+        # Disable form if CNIC exists
         form_disabled = bool(live_cnic) and cnic_in_use
         
         with st.form("admin_add"):
@@ -430,16 +427,14 @@ elif st.session_state.role == "admin":
                         delete_pending(row['id'])
                         st.rerun()
 
-# --- PUBLIC (EMPLOYEE) MENUS ---
 elif st.session_state.role == "public":
     
     if menu == "➕ Submit Details":
         st.subheader(f"Submit Your Details for {selected_cadre_label}")
         
-        # --- INSTRUCTIONS BOX FOR EMPLOYEES ---
         st.info("""
         **📌 Instructions for Submitting Your Data:**
-        1. Look at the **dropdown at the top** and make sure you have selected the correct Cadre (e.g., CT BPS-15, PST BPS-15).
+        1. Look at the **dropdown at the top** and make sure you have selected the correct Cadre.
         2. Enter your **CNIC** in the box below. The system will check if you are already registered.
         3. Fill in all your details accurately (Name, Father's Name, School, Dates, etc.).
         4. Click the **Submit to Admin** button.
@@ -447,9 +442,13 @@ elif st.session_state.role == "public":
         """)
         
         live_cnic = st.text_input("CNIC *", key="pub_cnic")
+        
+        # Check if CNIC exists
         cnic_in_use = cnic_exists(live_cnic)
         if live_cnic and cnic_in_use: 
-            st.error("⚠️ This CNIC is already in the system.")
+            st.error("⚠️ This CNIC is already in the system. You cannot submit again.")
+        
+        # Disable form if CNIC exists
         form_disabled = bool(live_cnic) and cnic_in_use
         
         with st.form("pub_add"):
