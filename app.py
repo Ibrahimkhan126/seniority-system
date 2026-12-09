@@ -62,6 +62,14 @@ def load_pending():
         return pd.DataFrame()
     return pd.DataFrame(response.data)
 
+def get_pending_count():
+    # This function counts how many rows are in the pending table
+    try:
+        response = supabase.table("pending_employees").select("id", count="exact").execute()
+        return response.count if response.count is not None else 0
+    except Exception:
+        return 0
+
 def cnic_exists(cnic):
     cleaned = clean_cnic(cnic)
     if not cleaned: return False
@@ -128,6 +136,7 @@ def find_duplicates(df):
 st.set_page_config(page_title="Seniority System", page_icon="📋", layout="wide")
 st.title("📋 Seniority List Management System")
 
+# HIDE TOP MENU FOR PUBLIC USERS
 if st.session_state.role == "public":
     st.markdown("""
         <style>
@@ -156,9 +165,14 @@ if st.session_state.role == "public":
     menu = st.radio("Go to:", ["📊 View List", "➕ Submit Details", "🔍 Check Status"], horizontal=True, key="mobile_menu_selector")
     st.write("---")
 else:
+    # --- GET PENDING COUNT FOR THE SIDEBAR ---
+    pending_count = get_pending_count()
+    pending_label = f"🛡️ Pending Approvals ({pending_count})" if pending_count > 0 else "🛡️ Pending Approvals"
+    
     st.sidebar.header("Admin Controls")
     selected_cadre_label = st.sidebar.radio("Select Cadre:", list(CADRES.keys()), key="admin_cadre_selector")
-    menu = st.sidebar.radio("Menu:", ["📊 View List", "➕ Add Employee", "📥 Bulk Import", "✏️ Edit Employee", "🗑️ Delete Employee", "🔍 Duplicate Check", "🛡️ Pending Approvals"])
+    menu = st.sidebar.radio("Menu:", ["📊 View List", "➕ Add Employee", "📥 Bulk Import", "✏️ Edit Employee", "🗑️ Delete Employee", "🔍 Duplicate Check", pending_label])
+    
     if st.sidebar.button("Log Out"):
         st.session_state.role = None
         st.rerun()
@@ -266,12 +280,10 @@ elif st.session_state.role == "admin":
         st.subheader(f"Admin: Add New Employee to {selected_cadre_label}")
         live_cnic = st.text_input("CNIC *", key="admin_cnic")
         
-        # Check if CNIC exists
         cnic_in_use = cnic_exists(live_cnic)
         if live_cnic and cnic_in_use: 
             st.error("⚠️ CNIC already exists! Cannot add duplicate.")
         
-        # Disable form if CNIC exists
         form_disabled = bool(live_cnic) and cnic_in_use
         
         with st.form("admin_add"):
@@ -405,14 +417,14 @@ elif st.session_state.role == "admin":
                     with st.expander(f"{title} — {len(table)} rows", expanded=False):
                         st.dataframe(table, use_container_width=True)
 
-    elif menu == "🛡️ Pending Approvals":
+    elif menu.startswith("🛡️ Pending Approvals"):
         st.subheader(f"🛡️ Pending Approvals for {selected_cadre_label}")
         pending_df = load_pending()
         if not pending_df.empty:
             pending_df = pending_df[pending_df["cadre"] == selected_cadre_code]
             
         if pending_df.empty:
-            st.success("✅ No pending approvals.")
+            st.success("✅ No pending approvals for this cadre.")
         else:
             for idx, row in pending_df.iterrows():
                 with st.expander(f"👤 {row['name']} ({row['cnic']})"):
@@ -443,12 +455,10 @@ elif st.session_state.role == "public":
         
         live_cnic = st.text_input("CNIC *", key="pub_cnic")
         
-        # Check if CNIC exists
         cnic_in_use = cnic_exists(live_cnic)
         if live_cnic and cnic_in_use: 
             st.error("⚠️ This CNIC is already in the system. You cannot submit again.")
         
-        # Disable form if CNIC exists
         form_disabled = bool(live_cnic) and cnic_in_use
         
         with st.form("pub_add"):
