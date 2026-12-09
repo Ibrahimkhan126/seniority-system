@@ -63,7 +63,6 @@ def load_pending():
     return pd.DataFrame(response.data)
 
 def get_pending_count():
-    # This function counts how many rows are in the pending table
     try:
         response = supabase.table("pending_employees").select("id", count="exact").execute()
         return response.count if response.count is not None else 0
@@ -136,7 +135,6 @@ def find_duplicates(df):
 st.set_page_config(page_title="Seniority System", page_icon="📋", layout="wide")
 st.title("📋 Seniority List Management System")
 
-# HIDE TOP MENU FOR PUBLIC USERS
 if st.session_state.role == "public":
     st.markdown("""
         <style>
@@ -165,7 +163,6 @@ if st.session_state.role == "public":
     menu = st.radio("Go to:", ["📊 View List", "➕ Submit Details", "🔍 Check Status"], horizontal=True, key="mobile_menu_selector")
     st.write("---")
 else:
-    # --- GET PENDING COUNT FOR THE SIDEBAR ---
     pending_count = get_pending_count()
     pending_label = f"🛡️ Pending Approvals ({pending_count})" if pending_count > 0 else "🛡️ Pending Approvals"
     
@@ -296,13 +293,22 @@ elif st.session_state.role == "admin":
                 bps = st.number_input("BPS", value=default_bps, disabled=form_disabled)
             with c2:
                 dob = st.date_input("DOB", value=None, min_value=MIN_DATE, disabled=form_disabled)
-                regular = st.date_input("Regular Apptt", value=None, min_value=MIN_DATE, disabled=form_disabled)
+                first_apptt = st.date_input("Date of 1st Appointment", value=None, min_value=MIN_DATE, disabled=form_disabled)
+                taking = st.date_input("Date of Taking Over Charge", value=None, min_value=MIN_DATE, disabled=form_disabled)
+                regular = st.date_input("Date of Regular Apptt", value=None, min_value=MIN_DATE, disabled=form_disabled)
                 pno = st.text_input("P/No", disabled=form_disabled)
                 cell = st.text_input("Cell", disabled=form_disabled)
             
             if st.form_submit_button("Add Employee", disabled=form_disabled):
                 if name and live_cnic:
-                    rec = (name, father, school, "NSR", bps, "", "", "", "", dob.isoformat() if dob else "", "", "", regular.isoformat() if regular else "", selected_cadre_code, pno, live_cnic, cell, "", selected_cadre_code)
+                    rec = (
+                        name, father, school, "NSR", bps, "", "", "", "", 
+                        dob.isoformat() if dob else "", 
+                        first_apptt.isoformat() if first_apptt else "",
+                        taking.isoformat() if taking else "",
+                        regular.isoformat() if regular else "", 
+                        selected_cadre_code, pno, live_cnic, cell, "", selected_cadre_code
+                    )
                     submit_employee(rec, is_pending=False)
                     st.success("Added!")
                     st.rerun()
@@ -470,14 +476,23 @@ elif st.session_state.role == "public":
                 default_bps = 12 if selected_cadre_code == "CT-IT" else 15
                 bps = st.number_input("BPS", value=default_bps, disabled=form_disabled)
             with c2:
-                dob = st.date_input("DOB", value=None, min_value=MIN_DATE, disabled=form_disabled)
-                regular = st.date_input("Regular Apptt", value=None, min_value=MIN_DATE, disabled=form_disabled)
+                dob = st.date_input("Date of Birth (DOB)", value=None, min_value=MIN_DATE, disabled=form_disabled)
+                first_apptt = st.date_input("Date of 1st Appointment", value=None, min_value=MIN_DATE, disabled=form_disabled)
+                taking = st.date_input("Date of Taking Over Charge", value=None, min_value=MIN_DATE, disabled=form_disabled)
+                regular = st.date_input("Date of Regular Appointment", value=None, min_value=MIN_DATE, disabled=form_disabled)
                 pno = st.text_input("P/No", disabled=form_disabled)
                 cell = st.text_input("Cell", disabled=form_disabled)
             
             if st.form_submit_button("Submit to Admin", disabled=form_disabled):
                 if name and live_cnic:
-                    rec = (name, father, school, "NSR", bps, "", "", "", "", dob.isoformat() if dob else "", "", "", regular.isoformat() if regular else "", selected_cadre_code, pno, live_cnic, cell, "", selected_cadre_code)
+                    rec = (
+                        name, father, school, "NSR", bps, "", "", "", "", 
+                        dob.isoformat() if dob else "", 
+                        first_apptt.isoformat() if first_apptt else "",
+                        taking.isoformat() if taking else "",
+                        regular.isoformat() if regular else "", 
+                        selected_cadre_code, pno, live_cnic, cell, "", selected_cadre_code
+                    )
                     submit_employee(rec, is_pending=True)
                     st.success("✅ Submitted! Pending Admin approval.")
                     st.balloons()
